@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Nuestra casita con jardín</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Dancing+Script:wght@600;700&family=Special+Elite&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+
+<body>
+  <div id="canvas-stage" aria-label="Nuestra casita con jardín" role="region"></div>
+
+  <!-- Transicion suave al cruzar de una sala a otra o abrir vista exterior -->
+  <div id="room-transition" class="room-transition" aria-hidden="true"></div>
+
+  <!-- Indicador flotante al apuntar a cupones, cartas, puertas o personajes -->
+  <div id="hover-hint" class="hover-hint" hidden>Interactuar</div>
+
+  <!-- Barra superior estilo maquina de escribir -->
+  <header class="hud-top">
+    <div class="brand-chip">
+      <span class="brand-stamp" id="room-progress-stamp">01/07</span>
+      <div>
+        <h1 class="brand-title" id="active-room-heading">El Jardín</h1>
+        <p class="brand-status" id="active-room-label">Arrastra para voltear 360 // Clic izquierdo para interactuar</p>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button type="button" id="btn-music" class="pill-btn pill-btn--accent" hidden
+        aria-label="Pausar o reproducir Neil Young">
+        <span id="music-label">Neil Young: Sonando</span>
+      </button>
+
+      <button type="button" id="btn-house-view" class="pill-btn pill-btn--accent" hidden
+        aria-label="Ver toda la casa desde afuera">
+        <span id="house-view-label">[Ver Casa Completa]</span>
+      </button>
+
+      <button type="button" id="btn-collectibles" class="pill-btn pill-btn--accent" aria-label="Abrir cupones y notas">
+        <span id="collectibles-counter">Cupones y Notas: 0/7</span>
+      </button>
+
+      <button type="button" id="btn-lights" class="pill-btn" aria-pressed="true" aria-label="Cambiar ambiente de luz">
+        <span id="lights-label">Luz: Noche</span>
+      </button>
+
+      <details class="perf-menu" id="perf-details">
+        <summary class="pill-btn" aria-label="Ajustes de rendimiento grafico">
+          <span id="perf-current-label">Calidad: Auto</span>
+        </summary>
+        <div class="perf-panel" role="group" aria-label="Calidad grafica">
+          <p class="perf-panel__desc">Optimizado sin sombras pesadas para cualquier dispositivo.</p>
+          <div class="perf-options">
+            <button type="button" class="perf-opt" data-quality="low">
+              <strong>01. Ultra Ligero</strong>
+              <span>Ideal para celulares gama baja</span>
+            </button>
+            <button type="button" class="perf-opt is-active" data-quality="balanced">
+              <strong>02. Equilibrado</strong>
+              <span>Recomendado // Nítido y fluido</span>
+            </button>
+            <button type="button" class="perf-opt" data-quality="high">
+              <strong>03. Alta Definición</strong>
+              <span>Máxima resolución en PC</span>
+            </button>
+          </div>
+          <div class="perf-stats" id="fps-readout" aria-live="off">FPS: --</div>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <!-- Tarjeta de la sala actual con navegacion secuencial sala por sala -->
+  <aside class="room-card" id="room-card" aria-live="polite">
+    <div class="room-card__header">
+      <span class="room-card__badge" id="room-card-floor">EXTERIOR // INICIO</span>
+    </div>
+    <h2 class="room-card__title" id="room-card-title">01. El Jardín</h2>
+    <p class="room-card__desc" id="room-card-desc"></p>
+    <div class="room-card__nav">
+      <button type="button" class="mini-btn" id="btn-prev-room" aria-label="Regresar a la sala anterior">&lt;-
+        Anterior</button>
+      <button type="button" class="mini-btn mini-btn--primary" id="btn-next-room"
+        aria-label="Avanzar a la siguiente sala">Siguiente sala -&gt;</button>
+    </div>
+  </aside>
+
+  <!-- Barra inferior de progreso sala por sala -->
+  <nav class="hud-bottom" aria-label="Progreso de salas">
+    <div class="room-strip" id="room-strip" tabindex="0" role="region" aria-label="Salas desbloqueadas"></div>
+  </nav>
+
+  <!-- Panel flotante de inspeccion cercana (3D frente a camara + tarjeta + notita extra) -->
+  <aside id="closeup-panel" class="closeup-panel" hidden aria-live="polite">
+    <div class="paper-sheet closeup-card" id="closeup-sheet">
+      <div class="paper-sheet__top">
+        <span class="paper-tag" id="closeup-tag">CUPÓN 01</span>
+        <button type="button" class="paper-close" id="btn-close-closeup" aria-label="Cerrar vista cercana">[Cerrar
+          X]</button>
+      </div>
+
+      <span class="closeup-spin-hint" id="closeup-spin-hint">Arrastra para girar de cerca</span>
+      <div class="paper-letter-badge" id="closeup-letter-badge" hidden></div>
+
+      <h2 class="paper-title" id="closeup-title">Cupón</h2>
+      <p class="paper-caption" id="closeup-caption"></p>
+
+      <div class="paper-footer" id="closeup-actions" hidden></div>
+    </div>
+
+    <!-- Notita extra pegada debajo con cinta adhesiva -->
+    <div class="extra-note-slip" id="closeup-extra-wrap">
+      <span class="extra-note-tape" aria-hidden="true"></span>
+      <span class="extra-note-label">NOTITA EXTRA</span>
+      <p class="extra-note-text" id="closeup-extra-text"></p>
+    </div>
+  </aside>
+
+  <!-- Modal <dialog> de coleccionables (cupones, carta, musica y nota) -->
+  <dialog id="archive-dialog" class="typewriter-dialog" closedby="any" aria-labelledby="archive-title">
+    <div class="paper-sheet">
+      <div class="paper-sheet__top">
+        <span class="paper-tag">COLECCIONABLES // NUESTRA CASA</span>
+        <form method="dialog">
+          <button type="submit" class="paper-close" autofocus aria-label="Cerrar coleccionables">[Cerrar X]</button>
+        </form>
+      </div>
+      <h1 class="paper-title" id="archive-title">Cupones, Carta y Notas</h1>
+      <p class="paper-caption">Haz clic izquierdo en los detalles especiales de cada sala para desbloquear y releer
+        todo.</p>
+      <div class="archive-grid" id="archive-grid"></div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+
+</html>
