@@ -63,12 +63,19 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x150c17);
 scene.fog = new THREE.FogExp2(0x150c17, 0.018);
 
-const DEFAULT_FOV = 58;
+const BASE_DESKTOP_FOV = 58;
+function getResponsiveInteriorFov() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  if (aspect >= 1.15) return BASE_DESKTOP_FOV;
+  // En pantallas verticales (celular portrait), abrir suavemente el FOV vertical para no recortar los lados
+  return THREE.MathUtils.clamp(BASE_DESKTOP_FOV + (1.15 - aspect) * 25, 58, 76);
+}
+
 const camera = new THREE.PerspectiveCamera(
-  DEFAULT_FOV,
-  window.innerWidth / window.innerHeight,
+  getResponsiveInteriorFov(),
+  window.innerWidth / Math.max(1, window.innerHeight),
   0.12,
-  115
+  155
 );
 
 // Luz frontal suave dedicada cuando un objeto 3D se acerca a la camara
@@ -99,7 +106,7 @@ function configureInteriorControls() {
 configureInteriorControls();
 
 let isExteriorHouseView = false;
-let targetFov = DEFAULT_FOV;
+let targetFov = getResponsiveInteriorFov();
 let activeCloseUp = null;
 
 renderer.domElement.addEventListener(
@@ -107,9 +114,59 @@ renderer.domElement.addEventListener(
   (e) => {
     if (isExteriorHouseView || activeCloseUp) return;
     e.preventDefault();
-    targetFov = THREE.MathUtils.clamp(targetFov + e.deltaY * 0.025, 34, 68);
+    targetFov = THREE.MathUtils.clamp(targetFov + e.deltaY * 0.025, 36, 80);
   },
   { passive: false }
+);
+
+// Pinch-to-zoom con dos dedos dentro de las salas en celulares/tablets
+let pinchStartDist = 0;
+let pinchStartFov = targetFov;
+
+renderer.domElement.addEventListener(
+  'touchstart',
+  (e) => {
+    if (e.touches.length === 2 && !isExteriorHouseView && !activeCloseUp) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDist = Math.hypot(dx, dy);
+      pinchStartFov = targetFov;
+      controls.enabled = false;
+    }
+  },
+  { passive: true }
+);
+
+renderer.domElement.addEventListener(
+  'touchmove',
+  (e) => {
+    if (
+      e.touches.length === 2 &&
+      pinchStartDist > 10 &&
+      !isExteriorHouseView &&
+      !activeCloseUp
+    ) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.max(12, Math.hypot(dx, dy));
+      const scale = pinchStartDist / dist;
+      targetFov = THREE.MathUtils.clamp(pinchStartFov * scale, 40, 82);
+    }
+  },
+  { passive: true }
+);
+
+renderer.domElement.addEventListener(
+  'touchend',
+  (e) => {
+    if (pinchStartDist > 0 && e.touches.length < 2) {
+      pinchStartDist = 0;
+      if (!activeCloseUp) {
+        controls.enabled = true;
+      }
+    }
+  },
+  { passive: true }
 );
 
 // Iluminacion calibrada a Three.js r170
@@ -193,43 +250,100 @@ const starMat = new THREE.PointsMaterial({
 const starField = new THREE.Points(starGeo, starMat);
 scene.add(starField);
 
-// --- Audio: Neil Young - Harvest Moon (Sala 05) ---
+// --- Audio: Neil Young - Harvest Moon (comienza con la pagina y se puede pausar en cualquier momento) ---
 const harvestAudio = new Audio('/media/harvest-moon.mp3');
 harvestAudio.loop = true;
+harvestAudio.preload = 'auto';
 harvestAudio.volume = 0.82;
 let isHarvestPlaying = false;
+let userPausedMusic = false;
+let waitingForInitialGesture = false;
 
 const btnMusic = document.getElementById('btn-music');
 const musicLabel = document.getElementById('music-label');
 
 function refreshMusicUI() {
-  musicLabel.textContent = isHarvestPlaying ? 'Neil Young: Sonando' : 'Neil Young: Pausa';
+  isHarvestPlaying = !harvestAudio.paused;
+  btnMusic.hidden = false;
+  btnMusic.setAttribute('aria-pressed', String(isHarvestPlaying));
+  musicLabel.textContent = isHarvestPlaying ? '♪ Pausar música' : '♪ Reproducir música';
   if (vinylTurntableRefs.ledMat) {
     vinylTurntableRefs.ledMat.color.setHex(isHarvestPlaying ? 0x38ef7d : 0xff9f43);
   }
 }
 
-function playHarvestMoon() {
-  btnMusic.hidden = false;
+harvestAudio.addEventListener('play', refreshMusicUI);
+harvestAudio.addEventListener('pause', refreshMusicUI);
+
+function removeInitialGestureListeners() {
+  if (!waitingForInitialGesture) return;
+  waitingForInitialGesture = false;
+  window.removeEventListener('pointerdown', handleFirstUserGesture, true);
+  window.removeEventListener('touchstart', handleFirstUserGesture, true);
+  window.removeEventListener('keydown', handleFirstUserGesture, true);
+}
+
+function handleFirstUserGesture(e) {
+  if (userPausedMusic) {
+    removeInitialGestureListeners();
+    return;
+  }
+  // Si el primer toque fue justo en el boton de musica, dejar que su propio click lo maneje
+  if (btnMusic && e && e.target && btnMusic.contains(e.target)) {
+    removeInitialGestureListeners();
+    return;
+  }
   harvestAudio
     .play()
     .then(() => {
-      isHarvestPlaying = true;
+      removeInitialGestureListeners();
       refreshMusicUI();
     })
     .catch(() => {
-      isHarvestPlaying = false;
+      // Seguir esperando un gesto valido si el navegador aun no lo permitio
+    });
+}
+
+function startMusicOnPageLoad() {
+  harvestAudio
+    .play()
+    .then(() => {
+      refreshMusicUI();
+    })
+    .catch(() => {
+      // Si el navegador bloquea el autoplay antes del primer toque, arrancar al primer toque o giro en pantalla
+      refreshMusicUI();
+      waitingForInitialGesture = true;
+      window.addEventListener('pointerdown', handleFirstUserGesture, true);
+      window.addEventListener('touchstart', handleFirstUserGesture, true);
+      window.addEventListener('keydown', handleFirstUserGesture, true);
+    });
+}
+
+function playHarvestMoon() {
+  userPausedMusic = false;
+  removeInitialGestureListeners();
+  if (!harvestAudio.paused) {
+    refreshMusicUI();
+    return;
+  }
+  harvestAudio
+    .play()
+    .then(() => {
+      refreshMusicUI();
+    })
+    .catch(() => {
       refreshMusicUI();
     });
 }
 
 function toggleHarvestMoon() {
-  btnMusic.hidden = false;
+  removeInitialGestureListeners();
   if (harvestAudio.paused) {
     playHarvestMoon();
   } else {
+    userPausedMusic = true;
     harvestAudio.pause();
-    isHarvestPlaying = false;
     refreshMusicUI();
   }
 }
@@ -237,6 +351,8 @@ function toggleHarvestMoon() {
 btnMusic.addEventListener('click', () => {
   toggleHarvestMoon();
 });
+
+startMusicOnPageLoad();
 
 // --- Lucecitas rojas de la Sala 06 ---
 function activatePassionRedLights() {
@@ -256,6 +372,7 @@ const roomCardTitle = document.getElementById('room-card-title');
 const roomCardDesc = document.getElementById('room-card-desc');
 const btnPrevRoom = document.getElementById('btn-prev-room');
 const btnNextRoom = document.getElementById('btn-next-room');
+const btnToggleRoomCard = document.getElementById('btn-toggle-room-card');
 const btnHouseView = document.getElementById('btn-house-view');
 const houseViewLabel = document.getElementById('house-view-label');
 const roomTransition = document.getElementById('room-transition');
@@ -278,6 +395,14 @@ let currentRoomIndex = 0;
 let maxUnlockedIndex = 0;
 let isTransitioning = false;
 const roomButtons = [];
+
+if (btnToggleRoomCard) {
+  btnToggleRoomCard.addEventListener('click', () => {
+    const collapsed = roomCard.classList.toggle('is-collapsed');
+    btnToggleRoomCard.setAttribute('aria-expanded', String(!collapsed));
+    btnToggleRoomCard.textContent = collapsed ? '+' : '−';
+  });
+}
 
 ROOMS.forEach((room, idx) => {
   const btn = document.createElement('button');
@@ -327,7 +452,15 @@ function refreshRoomStripUI() {
     ? '[Volver a la Terraza]'
     : '[Ver Casa Completa]';
 
-  ROOMS.forEach((room, idx) => {
+  if (btnToggleRoomCard) {
+  btnToggleRoomCard.addEventListener('click', () => {
+    const collapsed = roomCard.classList.toggle('is-collapsed');
+    btnToggleRoomCard.setAttribute('aria-expanded', String(!collapsed));
+    btnToggleRoomCard.textContent = collapsed ? '+' : '−';
+  });
+}
+
+ROOMS.forEach((room, idx) => {
     const btn = roomButtons[idx];
     const unlocked = idx <= maxUnlockedIndex;
     const active = !isExteriorHouseView && idx === currentRoomIndex;
@@ -357,7 +490,9 @@ function refreshRoomStripUI() {
   }
 
   btnPrevRoom.textContent = '<- Anterior';
-  activeRoomLabel.textContent = 'Arrastra para voltear 360 // Clic izquierdo para interactuar';
+  activeRoomLabel.textContent = isCoarsePointer
+    ? 'Desliza para girar 360 // Toca los detalles especiales'
+    : 'Arrastra para voltear 360 // Clic izquierdo para interactuar';
 
   const room = ROOMS[currentRoomIndex];
   roomProgressStamp.textContent = `${room.num}/07`;
@@ -459,22 +594,43 @@ function positionCameraInsideRoom(room) {
   const look = new THREE.Vector3(room.initialLook.x, room.initialLook.y, room.initialLook.z);
   const dir = look.clone().sub(eye).normalize();
 
+  const baseFov = getResponsiveInteriorFov();
   controls.target.copy(eye);
   camera.position.copy(eye).addScaledVector(dir, -0.08);
-  targetFov = DEFAULT_FOV;
-  camera.fov = DEFAULT_FOV;
+  targetFov = baseFov;
+  camera.fov = baseFov;
   camera.updateProjectionMatrix();
   controls.update();
+}
+
+function computeExteriorCameraFraming() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  const extFov = aspect < 1 ? 58 : 50;
+  const halfVertRad = THREE.MathUtils.degToRad(extFov * 0.5);
+  const tanHalfVert = Math.tan(halfVertRad);
+
+  // Ancho total de la casa + jardin (~29.5m) y alto (~12m) para que quepa completa en celular vertical u horizontal
+  const houseSpanW = 30.2;
+  const houseSpanH = 13.5;
+  const distForWidth = (houseSpanW * 0.5) / Math.max(0.18, tanHalfVert * aspect);
+  const distForHeight = (houseSpanH * 0.5) / tanHalfVert;
+  const dist = THREE.MathUtils.clamp(Math.max(22.8, distForWidth, distForHeight), 22.8, 62);
+
+  // En celular vertical elevamos ligeramente el punto de enfoque para que la tarjeta inferior no tape la planta baja
+  const targetY = aspect < 0.85 ? 3.45 : 4.15;
+  return { extFov, dist, targetY };
 }
 
 function applyExteriorHouseCamera() {
   finishCloseUpImmediate();
   isExteriorHouseView = true;
   setCutawayWallsHidden(true);
-  scene.fog.density = 0.0055;
 
-  targetFov = 50;
-  camera.fov = 50;
+  const { extFov, dist, targetY } = computeExteriorCameraFraming();
+  scene.fog.density = dist > 32 ? 0.0032 : 0.0055;
+
+  targetFov = extFov;
+  camera.fov = extFov;
   camera.updateProjectionMatrix();
 
   controls.enableZoom = true;
@@ -482,19 +638,19 @@ function applyExteriorHouseCamera() {
   controls.rotateSpeed = 0.65;
   controls.zoomSpeed = 0.95;
   controls.minDistance = 8.5;
-  controls.maxDistance = 34;
+  controls.maxDistance = Math.max(36, dist + 14);
   controls.minAzimuthAngle = -Math.PI * 0.43;
   controls.maxAzimuthAngle = Math.PI * 0.43;
   controls.minPolarAngle = Math.PI * 0.23;
-  controls.maxPolarAngle = Math.PI * 0.54;
+  controls.maxPolarAngle = Math.PI * 0.56;
   controls.mouseButtons = {
     LEFT: THREE.MOUSE.ROTATE,
     MIDDLE: THREE.MOUSE.DOLLY,
     RIGHT: THREE.MOUSE.PAN
   };
 
-  controls.target.set(3.35, 4.15, -0.45);
-  camera.position.set(3.35, 5.65, 22.8);
+  controls.target.set(3.55, targetY, -0.45);
+  camera.position.set(3.55, targetY + 1.5, dist);
   controls.update();
 }
 
@@ -713,6 +869,9 @@ function openCollectibleInspector(collectibleId, { fromSceneClick = false } = {}
   closeupSheet.classList.toggle('paper-sheet--passion', Boolean(col.triggersRedLights));
   closeupTag.textContent = `${col.code} // SALA ${col.roomNumber}`;
   closeupTitle.textContent = col.title;
+  closeupSpinHint.textContent = isCoarsePointer
+    ? 'Desliza el objeto arriba para girarlo'
+    : 'Arrastra para girar de cerca';
   closeupSpinHint.hidden = !(activeCloseUp && activeCloseUp.mode === 'float-prop');
 
   if (col.isLetterSheet) {
@@ -922,9 +1081,10 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 
   const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
   const elapsed = performance.now() - downPos.time;
+  const maxTapDist = e.pointerType === 'touch' ? 22 : 12;
   downPos = null;
 
-  if (dist > 12 || elapsed > 750) return;
+  if (dist > maxTapDist || elapsed > 800) return;
 
   // Si estamos en vista cercana y el usuario hace clic izquierdo rapido en el fondo, regresar el objeto a su sitio
   if (activeCloseUp && !activeCloseUp.closing) {
@@ -1005,10 +1165,27 @@ document.addEventListener('pointerdown', (e) => {
 
 function handleResize() {
   camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  if (isExteriorHouseView) {
+    const { extFov, dist, targetY } = computeExteriorCameraFraming();
+    camera.fov = extFov;
+    targetFov = extFov;
+    controls.maxDistance = Math.max(36, dist + 14);
+    scene.fog.density = dist > 32 ? 0.0032 : 0.0055;
+    controls.target.y = targetY;
+  } else if (!activeCloseUp) {
+    targetFov = getResponsiveInteriorFov();
+    camera.fov = targetFov;
+  }
   camera.updateProjectionMatrix();
   applyQuality(currentQuality, !manualQualityChosen);
 }
 window.addEventListener('resize', handleResize);
+window.addEventListener('orientationchange', () => {
+  setTimeout(handleResize, 120);
+});
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', handleResize);
+}
 
 enterRoomByIndex(0, true);
 applyQuality(defaultQuality, true);
@@ -1051,14 +1228,21 @@ function updateActiveCloseUp(now, dt) {
       return;
     }
 
-    const isNarrow = window.innerWidth <= 760;
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const isNarrow = window.innerWidth <= 760 && window.innerHeight > 520;
+    const portraitDistFactor =
+      aspect < 0.85 ? THREE.MathUtils.clamp(0.84 / Math.max(0.42, aspect), 1.05, 1.56) : 1.0;
+    const effectiveDist = (cfg.distance || 1.0) * portraitDistFactor;
+
     const sideShift = isNarrow ? 0 : -0.25;
-    const vertShift = (cfg.offsetY || 0) + (isNarrow ? 0.16 : 0.02);
+    const vertShift = isNarrow
+      ? (cfg.offsetY || 0) * 0.85 + 0.24 * portraitDistFactor
+      : (cfg.offsetY || 0) + 0.02;
     const bob = Math.sin(now * 0.0024) * 0.011;
 
     _targetPos
       .copy(camera.position)
-      .addScaledVector(_camForward, cfg.distance || 1.0)
+      .addScaledVector(_camForward, effectiveDist)
       .addScaledVector(_camRight, sideShift)
       .addScaledVector(_camUp, vertShift + bob);
 
@@ -1101,20 +1285,35 @@ function updateActiveCloseUp(now, dt) {
       return;
     }
 
-    const goalPos = isNarrow ? cfg.mobilePos : cfg.desktopPos;
-    const goalLook = isNarrow ? cfg.mobileLook : cfg.desktopLook;
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const isPortraitMobile = window.innerWidth <= 760 && window.innerHeight > 520;
+    const basePos = isPortraitMobile ? cfg.mobilePos : cfg.desktopPos;
+    const baseLook = isPortraitMobile ? cfg.mobileLook : cfg.desktopLook;
 
-    _targetPos.set(goalPos.x, goalPos.y, goalPos.z);
+    // En celular vertical alejar un poco mas y bajar la mirada para que la TV o el tocadiscos queden arriba del panel inferior sin cortarse a los lados
+    const dirX = basePos.x - baseLook.x;
+    const dirY = basePos.y - baseLook.y;
+    const dirZ = basePos.z - baseLook.z;
+    const extraBack = isPortraitMobile && aspect < 0.7 ? 1.55 : isPortraitMobile ? 1.25 : 1.0;
+
+    _targetPos.set(
+      baseLook.x + dirX * extraBack,
+      baseLook.y + dirY * extraBack,
+      baseLook.z + dirZ * extraBack
+    );
     camera.position.lerp(_targetPos, smooth);
 
-    _homeWorldPos.set(goalLook.x, goalLook.y, goalLook.z);
+    _homeWorldPos.set(
+      baseLook.x,
+      isPortraitMobile ? baseLook.y - 0.36 : baseLook.y,
+      baseLook.z
+    );
     activeCloseUp.currentLookPoint.lerp(_homeWorldPos, smooth);
     camera.lookAt(activeCloseUp.currentLookPoint);
 
-    if (cfg.fov) {
-      camera.fov = THREE.MathUtils.lerp(camera.fov, cfg.fov, smooth);
-      camera.updateProjectionMatrix();
-    }
+    const goalFov = isPortraitMobile ? Math.max(cfg.fov || 50, 62) : cfg.fov || 50;
+    camera.fov = THREE.MathUtils.lerp(camera.fov, goalFov, smooth);
+    camera.updateProjectionMatrix();
   }
 }
 

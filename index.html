@@ -33,9 +33,9 @@
     </div>
 
     <div class="top-actions">
-      <button type="button" id="btn-music" class="pill-btn pill-btn--accent" hidden
-        aria-label="Pausar o reproducir Neil Young">
-        <span id="music-label">Neil Young: Sonando</span>
+      <button type="button" id="btn-music" class="pill-btn pill-btn--accent"
+        aria-label="Pausar o reproducir música">
+        <span id="music-label">♪ Pausar música</span>
       </button>
 
       <button type="button" id="btn-house-view" class="pill-btn pill-btn--accent" hidden
@@ -81,9 +81,13 @@
   <aside class="room-card" id="room-card" aria-live="polite">
     <div class="room-card__header">
       <span class="room-card__badge" id="room-card-floor">EXTERIOR // INICIO</span>
+      <button type="button" class="room-card__toggle" id="btn-toggle-room-card" aria-expanded="true"
+        aria-label="Minimizar o mostrar descripción de sala">−</button>
     </div>
-    <h2 class="room-card__title" id="room-card-title">01. El Jardín</h2>
-    <p class="room-card__desc" id="room-card-desc"></p>
+    <div class="room-card__body" id="room-card-body">
+      <h2 class="room-card__title" id="room-card-title">01. El Jardín</h2>
+      <p class="room-card__desc" id="room-card-desc"></p>
+    </div>
     <div class="room-card__nav">
       <button type="button" class="mini-btn" id="btn-prev-room" aria-label="Regresar a la sala anterior">&lt;-
         Anterior</button>

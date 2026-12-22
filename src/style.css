@@ -32,7 +32,11 @@ html,
 body {
   margin: 0;
   padding: 0;
+  inline-size: 100%;
   block-size: 100%;
+  block-size: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
   background-color: var(--bg-deep);
   color: var(--text-main);
   font-family: var(--font-typewriter);
@@ -323,6 +327,32 @@ button:disabled {
   color: var(--paper-stamp);
 }
 
+.room-card__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 24px;
+  block-size: 24px;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  padding: 0;
+  border: 1px solid var(--paper-ink);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--paper-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.room-card.is-collapsed .room-card__body {
+  display: none;
+}
+
+.room-card.is-collapsed .room-card__header {
+  margin-bottom: 0.45rem;
+}
+
 .room-card__title {
   font-size: 1.48rem;
   line-height: 1.15;
@@ -386,6 +416,8 @@ button:disabled {
   gap: 0.38rem;
   max-inline-size: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
   padding: 0.34rem 0.46rem;
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
@@ -654,6 +686,9 @@ dialog::backdrop {
   inline-size: min(23.5rem, 45vw);
   max-block-size: calc(100dvh - 7.4rem);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   padding: 0.35rem 0.45rem 0.75rem 0.35rem;
   display: flex;
   flex-direction: column;
@@ -743,19 +778,190 @@ dialog::backdrop {
   user-select: text;
 }
 
+/* --- Adaptacion completa para telefonos en vertical (portrait) y tablets --- */
 @media (max-width: 760px) {
+  :root {
+    --target-size: 36px;
+  }
+
+  .hud-top {
+    gap: 0.32rem;
+    padding-top: max(0.42rem, env(safe-area-inset-top, 0px));
+    padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.5rem, env(safe-area-inset-right, 0px));
+    padding-bottom: 0.25rem;
+    align-items: flex-start;
+  }
+
+  .brand-chip {
+    padding: 0.26rem 0.55rem;
+    gap: 0.45rem;
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.38);
+  }
+
+  .brand-stamp {
+    font-size: 0.66rem;
+    padding: 0.12rem 0.35rem;
+  }
+
+  .brand-title {
+    font-size: 1.12rem;
+    white-space: nowrap;
+  }
+
   .brand-status {
     display: none;
   }
 
+  .top-actions {
+    gap: 0.28rem;
+    justify-content: flex-end;
+    max-inline-size: 100%;
+  }
+
+  .pill-btn {
+    padding: 0.26rem 0.5rem;
+    font-size: 0.68rem;
+    min-block-size: 34px;
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35);
+  }
+
+  .perf-panel {
+    position: fixed;
+    top: calc(4.6rem + env(safe-area-inset-top, 0px));
+    left: max(0.6rem, env(safe-area-inset-left, 0px));
+    right: max(0.6rem, env(safe-area-inset-right, 0px));
+    inline-size: auto;
+    z-index: 25;
+  }
+
+  /* Tarjeta de sala compacta abajo sin tapar el centro de la habitacion */
+  .room-card {
+    left: max(0.5rem, env(safe-area-inset-left, 0px));
+    right: max(0.5rem, env(safe-area-inset-right, 0px));
+    bottom: calc(3.35rem + env(safe-area-inset-bottom, 0px));
+    inline-size: auto;
+    padding: 0.55rem 0.7rem;
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+  }
+
+  .room-card__header {
+    margin-bottom: 0.18rem;
+    padding-bottom: 0.18rem;
+  }
+
+  .room-card__badge {
+    font-size: 0.62rem;
+  }
+
+  .room-card__title {
+    font-size: 1.22rem;
+    margin-bottom: 0.12rem;
+  }
+
+  .room-card__desc {
+    font-size: 0.72rem;
+    line-height: 1.35;
+    margin-bottom: 0.45rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .room-card__nav {
+    gap: 0.35rem;
+  }
+
+  .mini-btn {
+    padding: 0.32rem 0.45rem;
+    font-size: 0.71rem;
+    min-block-size: 34px;
+  }
+
+  .hud-bottom {
+    padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.5rem, env(safe-area-inset-right, 0px));
+    padding-bottom: max(0.4rem, env(safe-area-inset-bottom, 0px));
+  }
+
+  .room-strip {
+    padding: 0.24rem 0.34rem;
+    gap: 0.28rem;
+  }
+
+  .room-btn {
+    padding: 0.22rem 0.48rem;
+    font-size: 0.67rem;
+    min-block-size: 31px;
+  }
+
+  /* Panel de acercamiento 3D + Notita Extra en la mitad inferior, dejando libre el objeto 3D arriba */
   .closeup-panel {
-    left: max(0.65rem, env(safe-area-inset-left, 0px));
-    right: max(0.65rem, env(safe-area-inset-right, 0px));
+    left: max(0.5rem, env(safe-area-inset-left, 0px));
+    right: max(0.5rem, env(safe-area-inset-right, 0px));
     top: auto;
-    bottom: calc(3.6rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(3.25rem + env(safe-area-inset-bottom, 0px));
     transform: none;
     inline-size: auto;
-    max-block-size: 47dvh;
+    max-block-size: 44dvh;
+    padding: 0.2rem 0.25rem 0.5rem;
+    gap: 0.55rem;
+  }
+
+  .closeup-card {
+    padding: 0.75rem 0.85rem;
+    gap: 0.42rem;
+    box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.5);
+  }
+
+  .paper-tag {
+    font-size: 0.68rem;
+    padding: 0.12rem 0.38rem;
+  }
+
+  .paper-close {
+    font-size: 0.7rem;
+    padding: 0.2rem 0.45rem;
+    min-block-size: 30px;
+  }
+
+  .paper-title {
+    font-size: 1.44rem;
+  }
+
+  .paper-caption {
+    font-size: 0.79rem;
+    line-height: 1.44;
+  }
+
+  .paper-caption--letter {
+    font-size: 0.84rem;
+    line-height: 1.56;
+    padding: 0.62rem 0.72rem;
+  }
+
+  .extra-note-slip {
+    margin-inline: 0.2rem;
+    padding: 0.65rem 0.75rem 0.6rem;
+    transform: rotate(-0.8deg);
+  }
+
+  .extra-note-text {
+    font-size: 0.78rem;
+  }
+
+  .typewriter-dialog[open] {
+    inline-size: calc(100vw - 1rem);
+    max-block-size: calc(100dvh - 1.2rem);
+  }
+
+  .paper-sheet {
+    padding: 0.85rem 0.9rem;
+  }
+
+  .archive-grid {
+    grid-template-columns: 1fr;
   }
 
   @keyframes closeupSlideIn {
@@ -767,5 +973,68 @@ dialog::backdrop {
       opacity: 1;
       transform: translateY(0);
     }
+  }
+}
+
+/* Pantallas muy angostas (ej. 320px - 390px): cabecera ultra ordenada en dos filas limpias */
+@media (max-width: 430px) {
+  .hud-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .brand-chip {
+    justify-content: flex-start;
+    align-self: flex-start;
+  }
+
+  .top-actions {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .top-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .top-actions > * {
+    flex-shrink: 0;
+  }
+}
+
+/* Telefonos en horizontal (landscape de poca altura) */
+@media (max-height: 520px) {
+  .brand-status {
+    display: none;
+  }
+
+  .room-card {
+    inline-size: min(16.5rem, 44vw);
+    bottom: calc(3.1rem + env(safe-area-inset-bottom, 0px));
+    padding: 0.5rem 0.65rem;
+  }
+
+  .room-card__desc {
+    display: none;
+  }
+
+  .room-card__title {
+    font-size: 1.18rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .closeup-panel {
+    top: calc(3.1rem + env(safe-area-inset-top, 0px));
+    bottom: calc(3.05rem + env(safe-area-inset-bottom, 0px));
+    right: max(0.6rem, env(safe-area-inset-right, 0px));
+    left: auto;
+    transform: none;
+    inline-size: min(21rem, 50vw);
+    max-block-size: none;
   }
 }
