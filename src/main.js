@@ -250,14 +250,43 @@ const starMat = new THREE.PointsMaterial({
 const starField = new THREE.Points(starGeo, starMat);
 scene.add(starField);
 
-// --- Audio: Neil Young - Harvest Moon (comienza con la pagina y se puede pausar en cualquier momento) ---
+// --- Audio: Neil Young - Harvest Moon (salta los 8s de intro del video y se puede pausar cuando quiera) ---
+const SONG_START_OFFSET = 8;
 const harvestAudio = new Audio('/media/harvest-moon.mp3');
-harvestAudio.loop = true;
+harvestAudio.loop = false;
 harvestAudio.preload = 'auto';
 harvestAudio.volume = 0.82;
 let isHarvestPlaying = false;
 let userPausedMusic = false;
 let waitingForInitialGesture = false;
+let initialOffsetApplied = false;
+
+function ensureAudioStartOffset() {
+  if (initialOffsetApplied) return;
+  if (harvestAudio.readyState >= 1) {
+    try {
+      if (harvestAudio.currentTime < SONG_START_OFFSET) {
+        harvestAudio.currentTime = SONG_START_OFFSET;
+      }
+      initialOffsetApplied = true;
+    } catch {
+      // Esperar a que carguen los metadatos
+    }
+  }
+}
+
+harvestAudio.addEventListener('loadedmetadata', ensureAudioStartOffset);
+harvestAudio.addEventListener('canplay', ensureAudioStartOffset);
+harvestAudio.addEventListener('ended', () => {
+  try {
+    harvestAudio.currentTime = SONG_START_OFFSET;
+  } catch {
+    // Ignorar
+  }
+  if (!userPausedMusic) {
+    harvestAudio.play().catch(() => {});
+  }
+});
 
 const btnMusic = document.getElementById('btn-music');
 const musicLabel = document.getElementById('music-label');
@@ -272,7 +301,10 @@ function refreshMusicUI() {
   }
 }
 
-harvestAudio.addEventListener('play', refreshMusicUI);
+harvestAudio.addEventListener('play', () => {
+  ensureAudioStartOffset();
+  refreshMusicUI();
+});
 harvestAudio.addEventListener('pause', refreshMusicUI);
 
 function removeInitialGestureListeners() {
@@ -288,14 +320,15 @@ function handleFirstUserGesture(e) {
     removeInitialGestureListeners();
     return;
   }
-  // Si el primer toque fue justo en el boton de musica, dejar que su propio click lo maneje
   if (btnMusic && e && e.target && btnMusic.contains(e.target)) {
     removeInitialGestureListeners();
     return;
   }
+  ensureAudioStartOffset();
   harvestAudio
     .play()
     .then(() => {
+      ensureAudioStartOffset();
       removeInitialGestureListeners();
       refreshMusicUI();
     })
@@ -305,13 +338,14 @@ function handleFirstUserGesture(e) {
 }
 
 function startMusicOnPageLoad() {
+  ensureAudioStartOffset();
   harvestAudio
     .play()
     .then(() => {
+      ensureAudioStartOffset();
       refreshMusicUI();
     })
     .catch(() => {
-      // Si el navegador bloquea el autoplay antes del primer toque, arrancar al primer toque o giro en pantalla
       refreshMusicUI();
       waitingForInitialGesture = true;
       window.addEventListener('pointerdown', handleFirstUserGesture, true);
@@ -323,6 +357,7 @@ function startMusicOnPageLoad() {
 function playHarvestMoon() {
   userPausedMusic = false;
   removeInitialGestureListeners();
+  ensureAudioStartOffset();
   if (!harvestAudio.paused) {
     refreshMusicUI();
     return;
@@ -330,6 +365,7 @@ function playHarvestMoon() {
   harvestAudio
     .play()
     .then(() => {
+      ensureAudioStartOffset();
       refreshMusicUI();
     })
     .catch(() => {
